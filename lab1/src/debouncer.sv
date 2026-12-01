@@ -10,7 +10,6 @@ module Debouncer #(
 );
 
 wire [WRAPPING_CNT_WIDTH - 1: 0] wrap_cnt;
-
 REGISTER #(
     .N(WRAPPING_CNT_WIDTH)
 ) wrap (
@@ -20,7 +19,6 @@ REGISTER #(
 );
 
 wire [SAT_CNT_WIDTH - 1: 0] sat_cnt;
-
 REGISTER_R_CE #(
     .N(SAT_CNT_WIDTH)
 ) sat (

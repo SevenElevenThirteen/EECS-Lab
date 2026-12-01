@@ -35,7 +35,7 @@ generate
             .q(digits)
         );
 
-        assign out[i * 4 + 3: i * 4] = digits;
+        assign out[i * 4+: 4] = digits;
     end
 endgenerate
 
