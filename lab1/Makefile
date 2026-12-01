@@ -22,6 +22,16 @@ build/tb_seven_segments: src/seven_segments.sv sim/tb_seven_segments.cpp $(INCLU
 			$(addprefix -CFLAGS , $(CXXFLAGS)) $(addprefix -LDFLAGS , $(LDFLAGS)) \
 			-o $(abspath $@)
 
+tb_display_controller: build/tb_display_controller
+	@cd build && ./$@
+
+build/tb_display_controller: src/display_controller.sv sim/tb_display_controller.cpp $(INCLUDE_DIR)/utils.sv
+	@mkdir -p $(OBJ_DIR)
+	@$(VERILATOR) $(VERILATOR_FLAGS) \
+			--top-module DisplayController $(abspath $^) \
+			$(addprefix -CFLAGS , $(CXXFLAGS)) $(addprefix -LDFLAGS , $(LDFLAGS)) \
+			-o $(abspath $@)
+
 tb_counter: build/tb_counter
 	@cd build && ./$@
 
@@ -72,4 +82,4 @@ build/tb_top: $(VSRCS) sim/tb_top.cpp $(INCLUDE_DIR)/utils.sv
 			$(addprefix -CFLAGS , $(CXXFLAGS)) $(addprefix -LDFLAGS , $(LDFLAGS)) \
 			-o $(abspath $@)
 
-.PHONY: tb_seven_segments tb_counter tb_debouncer tb_synchronizer tb_edge_detector
+.PHONY: tb_seven_segments tb_display_controller tb_counter tb_debouncer tb_synchronizer tb_edge_detector
