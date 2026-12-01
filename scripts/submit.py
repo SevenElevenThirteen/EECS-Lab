@@ -6,7 +6,7 @@ import argparse
 import sys
 import re
 
-API_URL = "https://grade.bupt-hpc.cn"
+API_URL = "https://grade.****-hpc.cn" # url has been censored
 SUBMISSION_ENDPOINT = "/api/homework/<id>/submit"
 
 
