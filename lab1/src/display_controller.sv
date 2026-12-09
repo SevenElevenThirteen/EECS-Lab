@@ -8,10 +8,9 @@ module DisplayController #(
     output [N - 1: 0] an
 );
 
-wire [DEPTH - 1: 0] loop;
-genvar i;
-generate
-    for (i = 0; i < DEPTH; i = i + 1) begin: adjust_freq
+    wire [DEPTH - 1: 0] loop;
+
+    for (genvar i = 0; i < DEPTH; i = i + 1) begin: adjust_freq
         wire cl = ((i == 0) ? clk : loop[i - 1]);
         REGISTER #() regi(
             .clk(cl),
@@ -19,27 +18,24 @@ generate
             .q(loop[i])
         );
     end
-endgenerate
 
-localparam WIDTH = $clog2(N);
-wire [WIDTH - 1: 0] index;
-REGISTER #(
-    .N(WIDTH)
-) cnt (
-    .clk(loop[DEPTH - 1]),
-    .d((index == WIDTH'(N - 1)) ? WIDTH'(0) : (index + WIDTH'(1))),
-    .q(index)
-);
+    localparam WIDTH = $clog2(N);
+    wire [WIDTH - 1: 0] index;
+    REGISTER #(
+        .N(WIDTH)
+    ) cnt (
+        .clk(loop[DEPTH - 1]),
+        .d((index == WIDTH'(N - 1)) ? WIDTH'(0) : (index + WIDTH'(1))),
+        .q(index)
+    );
 
-assign an = ~({{(N - 1){1'b0}}, 1'b1} << index);
+    assign an = ~({{(N - 1){1'b0}}, 1'b1} << index);
 
-wire [6: 0] digit [0: N - 1];
-generate
-    for (i = 0; i < N; i = i + 1) begin: get_digit
+    wire [6: 0] digit [0: N - 1];
+    for (genvar i = 0; i < N; i = i + 1) begin: get_digit
         assign digit[i] = in[i * 7 +: 7];
     end
-endgenerate
 
-assign seg = digit[index];
+    assign seg = digit[index];
 
 endmodule

@@ -7,18 +7,16 @@ module Counter #(
     output [N*4-1:0] out
 );
 
-wire [N-2: 0] nine;
+    wire [N - 2: 0] nine;
 
-genvar i;
-generate
-    for (i = 0; i < N; i = i + 1) begin : gen_digits
+    for (genvar i = 0; i < N; i = i + 1) begin : gen_digits
         wire [3:0] digits;
         wire ce;
 
         if (i == 0) begin : gen_first_ce
             assign ce = en;
         end else begin : gen_other_ce
-            assign ce = en & (&nine[i-1: 0]);
+            assign ce = en & (&nine[i - 1: 0]);
         end
 
         if (i + 1 < N) begin : gen_nine
@@ -37,6 +35,5 @@ generate
 
         assign out[i * 4+: 4] = digits;
     end
-endgenerate
 
 endmodule

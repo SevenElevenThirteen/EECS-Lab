@@ -53,7 +53,20 @@ module top #(
         .empty(fifo_empty)
     );
 
-    // TODO: Implement the logic to connect the UART to the FIFO
+    /* receiver -> fifo */
+    assign fifo_din = data_out;
+    assign fifo_wr_en = data_out_valid;
+    assign data_out_ready = ~fifo_full;
 
+    /* fifo -> transmitter */
+    assign data_in = fifo_dout;
+    assign fifo_rd_en = data_in_ready;
+    REGISTER_R #() delay (
+        .q(fifo_dout_valid),
+        .d(~fifo_empty & data_in_ready),
+        .rst(rst),
+        .clk(CLK100MHZ)
+    );
+    assign data_in_valid = fifo_dout_valid;
     
 endmodule

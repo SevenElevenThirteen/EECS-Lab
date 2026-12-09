@@ -4,20 +4,20 @@ module EdgeDetector (
     output edge_detect_pulse
 );
 
-wire first, second;
+    wire first, second;
 
-REGISTER #() reg1 (
-  .clk(clk),
-  .d(serial_in),
-  .q(first)
-);
+    REGISTER #() reg1 (
+        .clk(clk),
+        .d(serial_in),
+        .q(first)
+    );
 
-REGISTER #() reg2 (
-  .clk(clk),
-  .d(first),
-  .q(second)
-);
+    REGISTER #() reg2 (
+        .clk(clk),
+        .d(first),
+        .q(second)
+    );
 
-assign edge_detect_pulse = (first == 1 && second == 0);
+    assign edge_detect_pulse = (first == 1 && second == 0);
 
 endmodule
