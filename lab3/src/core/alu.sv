@@ -11,8 +11,22 @@ module alu #(
 
     always @(*) begin
         case (sel)
-            // TODO: Implement more ALU operations
-            `ALU_ADD:     y = a + b;
+            `ALU_ADD  :     y = a + b;
+            `ALU_SUB  :     y = a - b;
+
+            `ALU_AND  :     y = a & b;
+            `ALU_OR   :     y = a | b;
+            `ALU_XOR  :     y = a ^ b;
+            
+            `ALU_SLL  :     y = a << b[4: 0];
+            `ALU_SRL  :     y = $unsigned(a) >> b[4: 0];
+            `ALU_SRA  :     y = $signed(a) >>> b[4: 0];
+
+            `ALU_SLT  :     y = ($signed(a) < $signed(b));
+            `ALU_SLTU :     y = ($unsigned(a) < $unsigned(b));
+
+            `ALU_A    :     y = a;
+            `ALU_B    :     y = b;
             default:      y = {DWIDTH{1'bx}};
         endcase
     end
