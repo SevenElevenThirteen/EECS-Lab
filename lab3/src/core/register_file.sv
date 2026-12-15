@@ -15,13 +15,13 @@ module register_file #(
     input [DWIDTH-1:0] din
 );
 
-  wire mem_we;
+    wire mem_we;
 
-  ASYNC_RAM_1W2R #(
+    ASYNC_RAM_1W2R #(
         .DWIDTH(DWIDTH),
         .AWIDTH(AWIDTH),
         .DEPTH(2**AWIDTH)
-  ) mem (
+    ) mem (
         .clk(clk),
         // read side
         .addr1(raddr0),
@@ -32,9 +32,8 @@ module register_file #(
         .we0(mem_we),
         .addr0(waddr),
         .d0(din)
-  );
+    );
 
-  // TODO: Implement the write enable logic
-  assign mem_we = 0;
+    assign mem_we = we & (waddr != 0);
 
 endmodule
