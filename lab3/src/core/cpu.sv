@@ -161,22 +161,32 @@ module cpu # (
     //**************** Connections **************** 
 
     //******** next pc logic ********
-    // TODO: connect the next pc logic
+    assign next_pc = (cntl_pc_sel == `PC_ALU ? alu_out : pc_plus_4);
 
     //******** immediate logic ********
-    // TODO: connect the immediate logic
+    assign imm_sel = cntl_imm_sel;
 
     //******** register file ********
-    // TODO: connect the register file
+    assign rf_raddr0 = instr[19: 15];
+    assign rf_raddr1 = instr[24: 20];
+    assign rf_waddr = instr[11: 7];
+    assign rf_we = cntl_rf_we;
 
     //******** branch comparator ********
-    // TODO: connect the branch comparator
+    assign br_a = rf_dout0;
+    assign br_b = rf_dout1;
+    assign cntl_br_eq = br_eq;
+    assign cntl_br_lt = br_lt;
+    assign br_un = cntl_br_un;
 
     //******** ALU ********
-    // TODO: connect the ALU
+    assign alu_a = (cntl_a_sel == `A_REG ? rf_dout0 : pc);
+    assign alu_b = (cntl_b_sel == `B_REG ? rf_dout1 : imm_out);
+    assign alu_sel = cntl_alu_sel;
 
     //******** instruction memory ********
-    // TODO: connect the instruction memory
+    assign imem_raddr = pc[IMEM_AWIDTH + 1: 2];
+    assign instr = imem_dout;
 
 
     //**************************************************
@@ -341,6 +351,14 @@ module cpu # (
     end
 
     //******** write back ********
-    // TODO: connect the write back logic
+    always @(*) begin
+        case (cntl_wb_sel)
+            `WB_MEM: wb_data = mmio_dout;
+            `WB_ALU: wb_data = alu_out;
+            `WB_PC:  wb_data = pc_plus_4;
+            default: wb_data = alu_out;
+        endcase
+    end
+    assign rf_din = wb_data;
 
 endmodule

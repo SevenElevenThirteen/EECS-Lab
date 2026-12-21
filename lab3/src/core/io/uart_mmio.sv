@@ -23,21 +23,21 @@ module uart_mmio #(
     wire [7:0] uart_recv_data;
     wire [7:0] uart_send_data = din[7:0];
 
-    // uart #(
-    //     .CLOCK_FREQ(CLOCK_FREQ),
-    //     .BAUD_RATE(BAUD_RATE)
-    // ) uart_inst (
-    //     .clk(clk),
-    //     .reset(rst),
-    //     .data_in(uart_send_data),
-    //     .data_in_valid(uart_tx_valid),
-    //     .data_in_ready(uart_tx_ready),
-    //     .data_out(uart_recv_data),
-    //     .data_out_valid(uart_rx_valid),
-    //     .data_out_ready(uart_rx_ready),
-    //     .serial_in(serial_in),
-    //     .serial_out(serial_out)
-    // );
+    uart #(
+        .CLOCK_FREQ(CLOCK_FREQ),
+        .BAUD_RATE(BAUD_RATE)
+    ) uart_inst (
+        .clk(clk),
+        .reset(rst),
+        .data_in(uart_send_data),
+        .data_in_valid(uart_tx_valid),
+        .data_in_ready(uart_tx_ready),
+        .data_out(uart_recv_data),
+        .data_out_valid(uart_rx_valid),
+        .data_out_ready(uart_rx_ready),
+        .serial_in(serial_in),
+        .serial_out(serial_out)
+    );
 
     always @(*) begin
         uart_rx_ready = 1'b0;
