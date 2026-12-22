@@ -72,12 +72,12 @@ module controller #(
                 a_sel = `A_PC;
 
                 case (func3)
-                    `FNC_BEQ:  pc_sel = (br_eq              ? `PC_ALU : `PC_PLUS_4);
-                    `FNC_BNE:  pc_sel = (!br_eq             ? `PC_ALU : `PC_PLUS_4);
+                    `FNC_BEQ:  pc_sel = (br_eq  ? `PC_ALU : `PC_PLUS_4);
+                    `FNC_BNE:  pc_sel = (!br_eq ? `PC_ALU : `PC_PLUS_4);
                     `FNC_BLT, 
-                    `FNC_BLTU: pc_sel = (br_lt              ? `PC_ALU : `PC_PLUS_4);
+                    `FNC_BLTU: pc_sel = (br_lt  ? `PC_ALU : `PC_PLUS_4);
                     `FNC_BGE, 
-                    `FNC_BGEU: pc_sel = ((!br_lt && !br_eq) ? `PC_ALU : `PC_PLUS_4);
+                    `FNC_BGEU: pc_sel = (!br_lt ? `PC_ALU : `PC_PLUS_4);
                     default:   pc_sel = `PC_PLUS_4;
                 endcase
             end
@@ -112,7 +112,8 @@ module controller #(
             `OPC_ARI_RTYPE: begin
                 b_sel = (opcode == `OPC_ARI_ITYPE ? `B_IMM : `B_REG);
                 case (func3)
-                    `FNC_ADD_SUB: alu_sel = (func1 == `FNC2_ADD ? `ALU_ADD : `ALU_SUB);
+                    `FNC_ADD_SUB: alu_sel = ((func1 == `FNC2_ADD || opcode == `OPC_ARI_ITYPE) // ADDI does not have SUBI !
+                                             ? `ALU_ADD : `ALU_SUB);
                     `FNC_SLL    : alu_sel = `ALU_SLL;
                     `FNC_SLT    : alu_sel = `ALU_SLT;
                     `FNC_SLTU   : alu_sel = `ALU_SLTU;

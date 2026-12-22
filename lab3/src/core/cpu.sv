@@ -238,7 +238,7 @@ module cpu # (
                     end
                 endcase
             end
-            default: begin end
+            default: mmio_wbe = 4'b0; // leave time for uart to work
         endcase
     end
     

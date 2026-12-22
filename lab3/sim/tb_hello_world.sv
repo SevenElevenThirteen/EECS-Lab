@@ -61,8 +61,14 @@ module tb_hello_world();
             #(BAUD_PERIOD / 2);
         end
 
-        $display("[time %t, sim. cycle %d] [Host (tb) <-- FPGA_SERIAL_TX] Got char: start_bit=%b, payload=8'h%h, stop_bit=%b",
-                    $time, cycle, char_to_host[0], char_to_host[8:1], char_to_host[9]);
+        case (char_to_host[8:1])
+            8'h0d: $display("[time %t, sim. cycle %d] [Host (tb) <-- FPGA_SERIAL_TX] Got char: start_bit=%b, payload=8'h%h (\\r), stop_bit=%b",
+                        $time, cycle, char_to_host[0], char_to_host[8:1], char_to_host[9]);
+            8'h0a: $display("[time %t, sim. cycle %d] [Host (tb) <-- FPGA_SERIAL_TX] Got char: start_bit=%b, payload=8'h%h (\\n), stop_bit=%b",
+                        $time, cycle, char_to_host[0], char_to_host[8:1], char_to_host[9]);
+            default: $display("[time %t, sim. cycle %d] [Host (tb) <-- FPGA_SERIAL_TX] Got char: start_bit=%b, payload=8'h%h (%c), stop_bit=%b",
+                        $time, cycle, char_to_host[0], char_to_host[8:1], char_to_host[8:1], char_to_host[9]);
+        endcase
         // if (char_to_host[0] !== 1'b0 || char_to_host[9] !== 1'b1) begin
         //     $error("[time %t, sim. cycle %d] [Host (tb) <-- FPGA_SERIAL_TX] Error: start bit or stop bit is incorrect",
         //                 $time, cycle);
