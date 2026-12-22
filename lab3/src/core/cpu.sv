@@ -238,6 +238,7 @@ module cpu # (
                     end
                 endcase
             end
+            default: begin end
         endcase
     end
     
@@ -275,6 +276,7 @@ module cpu # (
                     2'b11: mmio_dout = {{24{1'b0}}, mmio_dout_inner[31:24]};
                 endcase
             end
+            default: begin end
         endcase
     end
 

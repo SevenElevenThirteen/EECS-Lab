@@ -31,9 +31,9 @@ module uart_mmio #(
         .reset(rst),
         .data_in(uart_send_data),
         .data_in_valid(uart_tx_valid),
-        .data_in_ready(uart_tx_ready),
+        .data_in_ready(uart_tx_ready), // out
         .data_out(uart_recv_data),
-        .data_out_valid(uart_rx_valid),
+        .data_out_valid(uart_rx_valid), // out
         .data_out_ready(uart_rx_ready),
         .serial_in(serial_in),
         .serial_out(serial_out)
@@ -42,19 +42,23 @@ module uart_mmio #(
     always @(*) begin
         uart_rx_ready = 1'b0;
         uart_tx_valid = 1'b0;
+        dout = 32'b0;
 
         case (addr)
             UART_CNTL_ADDR: begin
-                // TODO: dout
+                dout = {28'b0, uart_tx_ready, uart_tx_valid, uart_rx_ready, uart_rx_valid};
             end
 
             UART_RX_DATA_ADDR: begin
-                // TODO: dout and handshake
+                uart_rx_ready = (wbe == 0); // wbe > 0 <=> mmio is writing, should read only if not writing
+                dout = {24'b0, uart_recv_data};
             end
 
             UART_TX_DATA_ADDR: begin
-                // TODO: handshake
+                uart_tx_valid = wbe[0]; // each digit controls 1 byte
             end
+
+            default: begin end
         endcase
     end
 
