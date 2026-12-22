@@ -47,11 +47,15 @@ build/tb_cpu: sim/tb_cpu.sv $(VSRCS) $(INCLUDE_DIR)/utils.sv
 	@mkdir -p $(BUILD_DIR)
 	@$(IVERILOG) $(IVERILOG_OPTS) -o $@ $^
 
+build/tb_mmio: sim/tb_mmio.sv $(VSRCS) $(INCLUDE_DIR)/utils.sv
+	@mkdir -p $(BUILD_DIR)
+	@$(IVERILOG) $(IVERILOG_OPTS) -o $@ $^
+
 build/tb_hello_world: sim/tb_hello_world.sv $(VSRCS) $(INCLUDE_DIR)/utils.sv
 	@mkdir -p $(BUILD_DIR)
 	@$(IVERILOG) $(IVERILOG_OPTS) -o $@ $^
 
-ALL_TBS := tb_alu tb_register_file tb_immediate_generator tb_controller tb_cpu tb_hello_world
+ALL_TBS := tb_alu tb_register_file tb_immediate_generator tb_controller tb_mmio tb_cpu tb_hello_world
 
 .PHONY: all
 all: $(ALL_TBS)

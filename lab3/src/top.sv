@@ -37,7 +37,7 @@ module top # (
     wire serial_out;
     assign FPGA_SERIAL_TX = serial_out;
 
-    wire switches = FPGA_SWITCHES;
+    wire [FPGA_SWITCH_NUM-1:0] switches = FPGA_SWITCHES;
     
     cpu # (
         .CPU_CLOCK_FREQ(CPU_CLOCK_FREQ),

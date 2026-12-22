@@ -1,6 +1,7 @@
 module dmem #(
     parameter DWIDTH = 32,
-    parameter AWIDTH = 10
+    parameter AWIDTH = 10,
+    parameter PROG_MIF_HEX = ""
 ) (
     input                 clk,
     input                 en,
@@ -12,7 +13,8 @@ module dmem #(
 
     ASYNC_RAM_WBE #(
         .DWIDTH(DWIDTH),
-        .AWIDTH(AWIDTH)
+        .AWIDTH(AWIDTH),
+        .MIF_HEX(PROG_MIF_HEX)
     ) mem (
         .clk(clk),
         .en(en),

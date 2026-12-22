@@ -61,7 +61,8 @@ module cpu # (
 
     dmem #(
         .DWIDTH(DWIDTH),
-        .AWIDTH(DMEM_AWIDTH)
+        .AWIDTH(DMEM_AWIDTH),
+        .PROG_MIF_HEX(PROG_MIF_HEX)
     ) dmem_inst (
         .addr(dmem_addr),
         .wbe(dmem_wbe),
@@ -345,6 +346,7 @@ module cpu # (
                 4'h0: mmio_dout_inner = leds_mmio_dout;
                 4'h1: mmio_dout_inner = uart_mmio_dout;
                 4'h2: mmio_dout_inner = switches_mmio_dout;
+                default: mmio_dout_inner = 32'b0;
             endcase
         end
         else begin

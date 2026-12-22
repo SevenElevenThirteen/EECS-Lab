@@ -13,6 +13,38 @@ module switches_mmio #(
     input [FPGA_SWITCH_NUM-1:0] switches
 );
 
-    // TODO(Optional): Implement the Switches MMIO module
+    wire addr_match = (addr[31:2] == SWITCHES_BASE_ADDR[31:2]);
+
+    wire [FPGA_SWITCH_NUM-1:0] switches_sync1;
+    wire [FPGA_SWITCH_NUM-1:0] switches_sync2;
+
+    REGISTER_R #(
+        .N(FPGA_SWITCH_NUM),
+        .INIT({FPGA_SWITCH_NUM{1'b0}})
+    ) sync_stage1 (
+        .q(switches_sync1),
+        .d(switches),
+        .clk(clk),
+        .rst(rst)
+    );
+
+    REGISTER_R #(
+        .N(FPGA_SWITCH_NUM),
+        .INIT({FPGA_SWITCH_NUM{1'b0}})
+    ) sync_stage2 (
+        .q(switches_sync2),
+        .d(switches_sync1),
+        .clk(clk),
+        .rst(rst)
+    );
+
+    reg [31:0] switches_ext;
+
+    always @(*) begin
+        switches_ext = 32'b0;
+        switches_ext[FPGA_SWITCH_NUM-1:0] = switches_sync2;
+    end
+
+    assign dout = addr_match ? switches_ext : 32'b0;
 
 endmodule
