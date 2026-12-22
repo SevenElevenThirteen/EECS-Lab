@@ -1,8 +1,8 @@
 module top # (
-    parameter CPU_CLOCK_FREQ = 10_000_000, // TODO: try differenct clk freq
+    parameter CPU_CLOCK_FREQ = 10_000_000,
     parameter RESET_PC = 32'h4000_0000,
     parameter BAUD_RATE = 9600,
-    parameter PROG_MIF_HEX = "", // TODO: path/to/your/mif.hex
+    parameter PROG_MIF_HEX = "D:/1001/Work/FPGA/HEX_src/coverage_test.hex",
     parameter FPGA_LED_NUM = 16,
     parameter FPGA_SWITCH_NUM = 16,
     parameter LEDS_BASE_ADDR = 32'h8000_0000,
@@ -20,15 +20,27 @@ module top # (
 );
 
     wire cpu_clk;
-    wire cpu_rst = ~CPU_RESETN;
     
     // Vivado IP: Clocking Wizard
     // TODO: try different clk freq
     clk_wiz_0 clk_wiz_inst (
         .clk_in1(FPGA_CLOCK_100MHZ),
-        .reset(cpu_rst),
+        .reset(1'b0),
         .clk_out1(cpu_clk)
     );
+
+    wire rst_sync1, rst_sync2;
+    REGISTER #(.N(1)) rst_sync_stage1 (
+        .q(rst_sync1),
+        .d(~CPU_RESETN),
+        .clk(cpu_clk)
+    );
+    REGISTER #(.N(1)) rst_sync_stage2 (
+        .q(rst_sync2),
+        .d(rst_sync1),
+        .clk(cpu_clk)
+    );
+    wire cpu_rst = rst_sync2;
 
     wire [FPGA_LED_NUM-1:0] leds;
     assign FPGA_LEDS = leds;
