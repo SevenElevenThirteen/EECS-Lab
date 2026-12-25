@@ -156,11 +156,14 @@ module cpu # (
         .imm_out(id_imm)
     );
 
-    // Register File (read in ID, write in WB)
+    // Register File (read in ID, write in WB) + WB->ID write-before-read bypass
     wire [RF_AWIDTH-1:0] rf_waddr;
     wire [DWIDTH-1:0]    rf_din;
     wire                 rf_we;
     wire [DWIDTH-1:0]    rf_dout0, rf_dout1;
+    wire                 wb_writes_rd;
+    wire [4:0]           wb_rd;
+    reg  [DWIDTH-1:0]    wb_data;
 
     register_file #(
         .DWIDTH(DWIDTH),
@@ -176,8 +179,8 @@ module cpu # (
         .clk(clk)
     );
 
-    wire [DWIDTH-1:0] id_rs1_val = rf_dout0;
-    wire [DWIDTH-1:0] id_rs2_val = rf_dout1;
+    wire [DWIDTH-1:0] id_rs1_val = (wb_writes_rd && (wb_rd == id_rs1)) ? wb_data : rf_dout0;
+    wire [DWIDTH-1:0] id_rs2_val = (wb_writes_rd && (wb_rd == id_rs2)) ? wb_data : rf_dout1;
 
     //==========================================================================
     // ID/EX Pipeline Register
@@ -224,14 +227,39 @@ module cpu # (
     REGISTER_R #(.N(`WB_TYPE_WIDTH),  .INIT(`WB_ALU))    id_ex_wb_sel_reg    (.q(ex_wb_sel),    .d(id_wb_sel),    .rst(id_ex_rst), .clk(clk));
 
     //==========================================================================
-    // Stage 3: EX (Execute & Branch Resolution)
+    // Stage 3: EX (Execute, Data Forwarding & Branch Resolution)
     //==========================================================================
+    wire              mem_fwd_en;
+    wire [4:0]        mem_rd;
+    wire [DWIDTH-1:0] mem_fwd_data;
+    wire              wb_fwd_en;
+
+    // Forwarding muxes for EX operands (priority: EX/MEM > MEM/WB > ID/EX)
+    reg [DWIDTH-1:0] ex_rs1_fwd, ex_rs2_fwd;
+    always @(*) begin
+        if (mem_fwd_en && (mem_rd == ex_rs1))
+            ex_rs1_fwd = mem_fwd_data;
+        else if (wb_fwd_en && (wb_rd == ex_rs1))
+            ex_rs1_fwd = wb_data;
+        else
+            ex_rs1_fwd = ex_rs1_val;
+    end
+
+    always @(*) begin
+        if (mem_fwd_en && (mem_rd == ex_rs2))
+            ex_rs2_fwd = mem_fwd_data;
+        else if (wb_fwd_en && (wb_rd == ex_rs2))
+            ex_rs2_fwd = wb_data;
+        else
+            ex_rs2_fwd = ex_rs2_val;
+    end
+
     wire br_eq, br_lt;
     branch_comparator #(
         .DWIDTH(DWIDTH)
     ) br_comp_inst (
-        .a(ex_rs1_val),
-        .b(ex_rs2_val),
+        .a(ex_rs1_fwd),
+        .b(ex_rs2_fwd),
         .br_un(ex_br_un),
         .br_eq(br_eq),
         .br_lt(br_lt)
@@ -248,8 +276,8 @@ module cpu # (
         endcase
     end
 
-    wire [DWIDTH-1:0] alu_a = (ex_a_sel == `A_REG) ? ex_rs1_val : ex_pc;
-    wire [DWIDTH-1:0] alu_b = (ex_b_sel == `B_REG) ? ex_rs2_val : ex_imm;
+    wire [DWIDTH-1:0] alu_a = (ex_a_sel == `A_REG) ? ex_rs1_fwd : ex_pc;
+    wire [DWIDTH-1:0] alu_b = (ex_b_sel == `B_REG) ? ex_rs2_fwd : ex_imm;
     wire [DWIDTH-1:0] ex_alu_out;
 
     alu #(
@@ -273,7 +301,6 @@ module cpu # (
     wire [DWIDTH-1:0]         mem_pc;
     wire [DWIDTH-1:0]         mem_alu_out;
     wire [DWIDTH-1:0]         mem_rs2_val;
-    wire [4:0]                mem_rd;
     wire [`ST_TYPE_WIDTH-1:0] mem_st_sel;
     wire [`LD_TYPE_WIDTH-1:0] mem_ld_sel;
     wire                      mem_is_load, mem_is_store;
@@ -283,7 +310,7 @@ module cpu # (
     REGISTER_R #(.N(1),               .INIT(1'b0))     ex_mem_valid_reg    (.q(mem_valid),    .d(ex_valid),    .rst(rst), .clk(clk));
     REGISTER_R #(.N(DWIDTH),          .INIT(RESET_PC)) ex_mem_pc_reg       (.q(mem_pc),       .d(ex_pc),       .rst(rst), .clk(clk));
     REGISTER_R #(.N(DWIDTH),          .INIT(32'b0))    ex_mem_alu_out_reg  (.q(mem_alu_out),  .d(ex_alu_out),  .rst(rst), .clk(clk));
-    REGISTER_R #(.N(DWIDTH),          .INIT(32'b0))    ex_mem_rs2_val_reg  (.q(mem_rs2_val),  .d(ex_rs2_val),  .rst(rst), .clk(clk));
+    REGISTER_R #(.N(DWIDTH),          .INIT(32'b0))    ex_mem_rs2_val_reg  (.q(mem_rs2_val),  .d(ex_rs2_fwd),  .rst(rst), .clk(clk));
     REGISTER_R #(.N(5),               .INIT(5'b0))     ex_mem_rd_reg       (.q(mem_rd),       .d(ex_rd),       .rst(rst), .clk(clk));
     REGISTER_R #(.N(`ST_TYPE_WIDTH),  .INIT(2'b0))     ex_mem_st_sel_reg   (.q(mem_st_sel),   .d(ex_st_sel),   .rst(rst), .clk(clk));
     REGISTER_R #(.N(`LD_TYPE_WIDTH),  .INIT(3'b111))   ex_mem_ld_sel_reg   (.q(mem_ld_sel),   .d(ex_ld_sel),   .rst(rst), .clk(clk));
@@ -291,6 +318,10 @@ module cpu # (
     REGISTER_R #(.N(1),               .INIT(1'b0))     ex_mem_is_store_reg (.q(mem_is_store), .d(ex_is_store), .rst(rst), .clk(clk));
     REGISTER_R #(.N(1),               .INIT(1'b0))     ex_mem_rf_we_reg    (.q(mem_rf_we),    .d(ex_rf_we),    .rst(rst), .clk(clk));
     REGISTER_R #(.N(`WB_TYPE_WIDTH),  .INIT(`WB_ALU))  ex_mem_wb_sel_reg   (.q(mem_wb_sel),   .d(ex_wb_sel),   .rst(rst), .clk(clk));
+
+    // EX/MEM forwarding source (never forward load address!)
+    assign mem_fwd_en   = mem_valid && mem_rf_we && (mem_rd != 5'd0) && !mem_is_load;
+    assign mem_fwd_data = (mem_wb_sel == `WB_PC) ? (mem_pc + 32'd4) : mem_alu_out;
 
     //==========================================================================
     // Stage 4: MEM (Data Memory & Memory-Mapped I/O)
@@ -488,7 +519,6 @@ module cpu # (
     wire [DWIDTH-1:0]         wb_pc;
     wire [DWIDTH-1:0]         wb_alu_out;
     wire [DWIDTH-1:0]         wb_mem_dout;
-    wire [4:0]                wb_rd;
     wire                      wb_rf_we;
     wire [`WB_TYPE_WIDTH-1:0] wb_wb_sel;
 
@@ -504,7 +534,6 @@ module cpu # (
     // Stage 5: WB (Write Back)
     //==========================================================================
     wire [DWIDTH-1:0] wb_pc_plus_4 = wb_pc + 32'd4;
-    reg  [DWIDTH-1:0] wb_data;
 
     always @(*) begin
         case (wb_wb_sel)
@@ -515,26 +544,26 @@ module cpu # (
         endcase
     end
 
-    assign rf_waddr = wb_rd;
-    assign rf_din   = wb_data;
-    assign rf_we    = wb_valid && wb_rf_we;
+    assign rf_waddr     = wb_rd;
+    assign rf_din       = wb_data;
+    assign rf_we        = wb_valid && wb_rf_we;
+    assign wb_writes_rd = wb_valid && wb_rf_we && (wb_rd != 5'd0);
+    assign wb_fwd_en    = wb_writes_rd;
 
     //==========================================================================
-    // Hazard Detection Unit (Step 2: Pure-Stall on EX / MEM / WB)
+    // Hazard Detection Unit (Step 3: Forwarding handles ALU/JAL/JALR;
+    //                        conservative load stall on EX/MEM loads)
     //==========================================================================
-    wire ex_writes_rd  = ex_valid  && ex_rf_we  && (ex_rd  != 5'd0);
-    wire mem_writes_rd = mem_valid && mem_rf_we && (mem_rd != 5'd0);
-    wire wb_writes_rd  = wb_valid  && wb_rf_we  && (wb_rd  != 5'd0);
+    wire ex_load_writes_rd  = ex_valid  && ex_is_load  && ex_rf_we  && (ex_rd  != 5'd0);
+    wire mem_load_writes_rd = mem_valid && mem_is_load && mem_rf_we && (mem_rd != 5'd0);
 
     wire rs1_hazard = id_valid && id_use_rs1 && (id_rs1 != 5'd0) && (
-        (ex_writes_rd  && (ex_rd  == id_rs1)) ||
-        (mem_writes_rd && (mem_rd == id_rs1)) ||
-        (wb_writes_rd  && (wb_rd  == id_rs1))
+        (ex_load_writes_rd  && (ex_rd  == id_rs1)) ||
+        (mem_load_writes_rd && (mem_rd == id_rs1))
     );
     wire rs2_hazard = id_valid && id_use_rs2 && (id_rs2 != 5'd0) && (
-        (ex_writes_rd  && (ex_rd  == id_rs2)) ||
-        (mem_writes_rd && (mem_rd == id_rs2)) ||
-        (wb_writes_rd  && (wb_rd  == id_rs2))
+        (ex_load_writes_rd  && (ex_rd  == id_rs2)) ||
+        (mem_load_writes_rd && (mem_rd == id_rs2))
     );
 
     assign data_stall = rs1_hazard || rs2_hazard;
