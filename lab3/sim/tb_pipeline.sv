@@ -162,18 +162,24 @@ module tb_pipeline();
     // 4: lw   x4, 8(x1)         (x4 = 50, store->load same addr)
     // 5: sw   x4, 12(x1)        (dmem[3] = 50, load->store rs2 hazard)
     // 6: lw   x5, 4(x1)         (x5 = 100)
-    // 7: add  x6, x5, x4        (x6 = 150, load-use on rs1)
-    // 8: addi x7, x0, 1         (done)
-    `IMEM_PATH.mem[0] = enc_i(12'd0, 5'd0, `FNC_ADD_SUB, 5'd1, `OPC_ARI_ITYPE);
-    `IMEM_PATH.mem[1] = enc_i(12'd0, 5'd1, `FNC_LW,      5'd2, `OPC_LOAD);
-    `IMEM_PATH.mem[2] = enc_i(12'd8, 5'd2, `FNC_ADD_SUB, 5'd3, `OPC_ARI_ITYPE);
-    `IMEM_PATH.mem[3] = enc_s(12'd8, 5'd3, 5'd1, `FNC_SW);
-    `IMEM_PATH.mem[4] = enc_i(12'd8, 5'd1, `FNC_LW,      5'd4, `OPC_LOAD);
-    `IMEM_PATH.mem[5] = enc_s(12'd12, 5'd4, 5'd1, `FNC_SW);
-    `IMEM_PATH.mem[6] = enc_i(12'd4, 5'd1, `FNC_LW,      5'd5, `OPC_LOAD);
-    `IMEM_PATH.mem[7] = enc_r(`FNC7_0, 5'd4, 5'd5, `FNC_ADD_SUB, 5'd6);
-    `IMEM_PATH.mem[8] = enc_i(12'd1, 5'd0, `FNC_ADD_SUB, 5'd7, `OPC_ARI_ITYPE);
-    `IMEM_PATH.mem[9] = enc_j(21'd0, 5'd0);
+    // 7: add  x6, x5, x4        (x6 = 150, load-use dist 1 on rs1)
+    // 8: lw   x8, 0(x1)         (x8 = 42)
+    // 9: addi x9, x0, 10        (independent filler -> dist 2 load-use next!)
+    // 10: add x10, x8, x9       (x10 = 52, load-use dist 2 via MEM/WB->EX, 0 stall)
+    // 11: addi x7, x0, 1        (done)
+    `IMEM_PATH.mem[0]  = enc_i(12'd0, 5'd0, `FNC_ADD_SUB, 5'd1, `OPC_ARI_ITYPE);
+    `IMEM_PATH.mem[1]  = enc_i(12'd0, 5'd1, `FNC_LW,      5'd2, `OPC_LOAD);
+    `IMEM_PATH.mem[2]  = enc_i(12'd8, 5'd2, `FNC_ADD_SUB, 5'd3, `OPC_ARI_ITYPE);
+    `IMEM_PATH.mem[3]  = enc_s(12'd8, 5'd3, 5'd1, `FNC_SW);
+    `IMEM_PATH.mem[4]  = enc_i(12'd8, 5'd1, `FNC_LW,      5'd4, `OPC_LOAD);
+    `IMEM_PATH.mem[5]  = enc_s(12'd12, 5'd4, 5'd1, `FNC_SW);
+    `IMEM_PATH.mem[6]  = enc_i(12'd4, 5'd1, `FNC_LW,      5'd5, `OPC_LOAD);
+    `IMEM_PATH.mem[7]  = enc_r(`FNC7_0, 5'd4, 5'd5, `FNC_ADD_SUB, 5'd6);
+    `IMEM_PATH.mem[8]  = enc_i(12'd0, 5'd1, `FNC_LW,      5'd8, `OPC_LOAD);
+    `IMEM_PATH.mem[9]  = enc_i(12'd10, 5'd0, `FNC_ADD_SUB, 5'd9, `OPC_ARI_ITYPE);
+    `IMEM_PATH.mem[10] = enc_r(`FNC7_0, 5'd9, 5'd8, `FNC_ADD_SUB, 5'd10);
+    `IMEM_PATH.mem[11] = enc_i(12'd1, 5'd0, `FNC_ADD_SUB, 5'd7, `OPC_ARI_ITYPE);
+    `IMEM_PATH.mem[12] = enc_j(21'd0, 5'd0);
 
     reset_cpu();
     wait_rf(5'd7, 32'd1, 80, "Load-Use & Store completion");
@@ -182,7 +188,8 @@ module tb_pipeline();
     check_dmem(2,  32'd50,  "ALU->SW dmem[2]");
     check_rf(5'd4, 32'd50,  "SW->LW x4");
     check_dmem(3,  32'd50,  "LW->SW dmem[3]");
-    check_rf(5'd6, 32'd150, "Load-use ADD x6");
+    check_rf(5'd6, 32'd150, "Load-use dist 1 ADD x6");
+    check_rf(5'd10, 32'd52, "Load-use dist 2 ADD x10");
 
     // ========================================================================
     // Test 3: Control Hazards (ALU->Branch, Load->Branch, JAL->use ra, JALR)

@@ -551,22 +551,16 @@ module cpu # (
     assign wb_fwd_en    = wb_writes_rd;
 
     //==========================================================================
-    // Hazard Detection Unit (Step 3: Forwarding handles ALU/JAL/JALR;
-    //                        conservative load stall on EX/MEM loads)
+    // Hazard Detection Unit (Step 4: Minimal 1-Cycle Load-Use Stall)
     //==========================================================================
-    wire ex_load_writes_rd  = ex_valid  && ex_is_load  && ex_rf_we  && (ex_rd  != 5'd0);
-    wire mem_load_writes_rd = mem_valid && mem_is_load && mem_rf_we && (mem_rd != 5'd0);
+    wire ex_load_writes_rd = ex_valid && ex_is_load && ex_rf_we && (ex_rd != 5'd0);
 
-    wire rs1_hazard = id_valid && id_use_rs1 && (id_rs1 != 5'd0) && (
-        (ex_load_writes_rd  && (ex_rd  == id_rs1)) ||
-        (mem_load_writes_rd && (mem_rd == id_rs1))
-    );
-    wire rs2_hazard = id_valid && id_use_rs2 && (id_rs2 != 5'd0) && (
-        (ex_load_writes_rd  && (ex_rd  == id_rs2)) ||
-        (mem_load_writes_rd && (mem_rd == id_rs2))
+    wire load_use_stall = id_valid && ex_load_writes_rd && (
+        (id_use_rs1 && (id_rs1 == ex_rd)) ||
+        (id_use_rs2 && (id_rs2 == ex_rd))
     );
 
-    assign data_stall = rs1_hazard || rs2_hazard;
+    assign data_stall = load_use_stall;
 
     //==========================================================================
     // Performance Counters (for CPI & hazard statistics)
