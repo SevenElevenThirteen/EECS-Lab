@@ -27,29 +27,26 @@ module cpu # (
     localparam RF_AWIDTH = 5;
 
     //==========================================================================
-    // Pipeline Control Signals (Step 2: Pure-Stall Data & Control Hazards)
+    // Pipeline Control Signals (Step 5: Predict PC+4 + Flush on Taken)
     //==========================================================================
     wire data_stall;
-    wire id_is_ctrl;
-    wire ex_is_ctrl;
+    wire ex_flush;
 
-    // Priority: ex_is_ctrl > data_stall > id_is_ctrl > normal
-    wire pc_ce       = ex_is_ctrl ? 1'b1 : (data_stall || id_is_ctrl) ? 1'b0 : 1'b1;
-    wire if_id_ce    = ex_is_ctrl ? 1'b1 : (data_stall) ? 1'b0 : 1'b1;
-    wire if_id_flush = ex_is_ctrl ? 1'b1 : (data_stall) ? 1'b0 : id_is_ctrl;
-    wire id_ex_flush = ex_is_ctrl ? 1'b0 : data_stall;
+    // Priority: ex_flush (EX taken branch/jump) > data_stall (ID load-use) > normal PC+4
+    wire pc_ce       = ex_flush ? 1'b1 : !data_stall;
+    wire if_id_ce    = ex_flush ? 1'b1 : !data_stall;
+    wire if_id_flush = ex_flush;
+    wire id_ex_flush = ex_flush | data_stall;
 
     //==========================================================================
-    // Stage 1: IF (Instruction Fetch)
+    // Stage 1: IF (Instruction Fetch - Speculative PC+4)
     //==========================================================================
     wire [DWIDTH-1:0] if_pc;
     wire [DWIDTH-1:0] if_pc_plus_4 = if_pc + 32'd4;
     wire [DWIDTH-1:0] ex_pc;
     wire [DWIDTH-1:0] ex_target_pc;
     wire              ex_pc_sel;
-    wire [DWIDTH-1:0] next_pc = ex_is_ctrl
-                                ? ((ex_pc_sel == `PC_ALU) ? ex_target_pc : (ex_pc + 32'd4))
-                                : if_pc_plus_4;
+    wire [DWIDTH-1:0] next_pc = ex_flush ? ex_target_pc : if_pc_plus_4;
 
     REGISTER_R_CE #(
         .N(DWIDTH),
@@ -115,8 +112,6 @@ module cpu # (
     wire id_use_rs2 = (id_opcode == `OPC_ARI_RTYPE) ||
                       (id_opcode == `OPC_STORE)     ||
                       (id_opcode == `OPC_BRANCH);
-
-    assign id_is_ctrl = id_valid && (id_is_branch || id_is_jal || id_is_jalr);
 
     // Control Unit (decode in ID; branch decision resolved in EX)
     wire                       cntl_pc_sel_unused;
@@ -292,7 +287,7 @@ module cpu # (
     assign ex_target_pc = ex_is_jalr ? {ex_alu_out[31:1], 1'b0} : ex_alu_out;
     assign ex_pc_sel    = (ex_valid && (ex_is_jal || ex_is_jalr || (ex_is_branch && ex_branch_taken)))
                           ? `PC_ALU : `PC_PLUS_4;
-    assign ex_is_ctrl   = ex_valid && (ex_is_branch || ex_is_jal || ex_is_jalr);
+    assign ex_flush     = (ex_pc_sel == `PC_ALU);
 
     //==========================================================================
     // EX/MEM Pipeline Register
@@ -570,12 +565,13 @@ module cpu # (
     wire [31:0] perf_data_stalls;
     wire [31:0] perf_ctrl_stalls;
 
-    wire data_stall_evt = data_stall;
-    wire ctrl_stall_evt = (!data_stall && id_is_ctrl) || ex_is_ctrl;
+    wire data_stall_evt = (!ex_flush) && data_stall;
+    // Each taken branch/jump in EX flushes 2 speculative instructions (IF/ID and ID/EX)
+    wire [31:0] ctrl_bubble_inc = ex_flush ? 32'd2 : 32'd0;
 
     REGISTER_R #(.N(32), .INIT(32'd0)) perf_cycles_reg      (.q(perf_cycles),      .d(perf_cycles + 32'd1),      .rst(rst), .clk(clk));
     REGISTER_R #(.N(32), .INIT(32'd0)) perf_instret_reg     (.q(perf_instret),     .d(perf_instret + {31'b0, wb_valid}), .rst(rst), .clk(clk));
     REGISTER_R #(.N(32), .INIT(32'd0)) perf_data_stalls_reg (.q(perf_data_stalls), .d(perf_data_stalls + {31'b0, data_stall_evt}), .rst(rst), .clk(clk));
-    REGISTER_R #(.N(32), .INIT(32'd0)) perf_ctrl_stalls_reg (.q(perf_ctrl_stalls), .d(perf_ctrl_stalls + {31'b0, ctrl_stall_evt}), .rst(rst), .clk(clk));
+    REGISTER_R #(.N(32), .INIT(32'd0)) perf_ctrl_stalls_reg (.q(perf_ctrl_stalls), .d(perf_ctrl_stalls + ctrl_bubble_inc), .rst(rst), .clk(clk));
 
 endmodule
