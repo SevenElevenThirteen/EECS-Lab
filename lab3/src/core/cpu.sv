@@ -27,21 +27,29 @@ module cpu # (
     localparam RF_AWIDTH = 5;
 
     //==========================================================================
-    // Pipeline Control Signals (Step 1: no hazard stall/flush yet)
+    // Pipeline Control Signals (Step 2: Pure-Stall Data & Control Hazards)
     //==========================================================================
-    wire pc_ce       = 1'b1;
-    wire if_id_ce    = 1'b1;
-    wire if_id_flush = 1'b0;
-    wire id_ex_flush = 1'b0;
+    wire data_stall;
+    wire id_is_ctrl;
+    wire ex_is_ctrl;
+
+    // Priority: ex_is_ctrl > data_stall > id_is_ctrl > normal
+    wire pc_ce       = ex_is_ctrl ? 1'b1 : (data_stall || id_is_ctrl) ? 1'b0 : 1'b1;
+    wire if_id_ce    = ex_is_ctrl ? 1'b1 : (data_stall) ? 1'b0 : 1'b1;
+    wire if_id_flush = ex_is_ctrl ? 1'b1 : (data_stall) ? 1'b0 : id_is_ctrl;
+    wire id_ex_flush = ex_is_ctrl ? 1'b0 : data_stall;
 
     //==========================================================================
     // Stage 1: IF (Instruction Fetch)
     //==========================================================================
     wire [DWIDTH-1:0] if_pc;
     wire [DWIDTH-1:0] if_pc_plus_4 = if_pc + 32'd4;
+    wire [DWIDTH-1:0] ex_pc;
     wire [DWIDTH-1:0] ex_target_pc;
     wire              ex_pc_sel;
-    wire [DWIDTH-1:0] next_pc = (ex_pc_sel == `PC_ALU) ? ex_target_pc : if_pc_plus_4;
+    wire [DWIDTH-1:0] next_pc = ex_is_ctrl
+                                ? ((ex_pc_sel == `PC_ALU) ? ex_target_pc : (ex_pc + 32'd4))
+                                : if_pc_plus_4;
 
     REGISTER_R_CE #(
         .N(DWIDTH),
@@ -96,6 +104,19 @@ module cpu # (
     wire id_is_jalr   = (id_opcode == `OPC_JALR);
     wire id_is_load   = (id_opcode == `OPC_LOAD);
     wire id_is_store  = (id_opcode == `OPC_STORE);
+
+    // Which source registers does the ID instruction actually read?
+    wire id_use_rs1 = (id_opcode == `OPC_ARI_RTYPE) ||
+                      (id_opcode == `OPC_ARI_ITYPE) ||
+                      (id_opcode == `OPC_LOAD)      ||
+                      (id_opcode == `OPC_STORE)     ||
+                      (id_opcode == `OPC_BRANCH)    ||
+                      (id_opcode == `OPC_JALR);
+    wire id_use_rs2 = (id_opcode == `OPC_ARI_RTYPE) ||
+                      (id_opcode == `OPC_STORE)     ||
+                      (id_opcode == `OPC_BRANCH);
+
+    assign id_is_ctrl = id_valid && (id_is_branch || id_is_jal || id_is_jalr);
 
     // Control Unit (decode in ID; branch decision resolved in EX)
     wire                       cntl_pc_sel_unused;
@@ -162,7 +183,6 @@ module cpu # (
     // ID/EX Pipeline Register
     //==========================================================================
     wire                      ex_valid;
-    wire [DWIDTH-1:0]         ex_pc;
     wire [DWIDTH-1:0]         ex_rs1_val, ex_rs2_val, ex_imm;
     wire [4:0]                ex_rs1, ex_rs2, ex_rd;
     wire [2:0]                ex_funct3;
@@ -244,6 +264,7 @@ module cpu # (
     assign ex_target_pc = ex_is_jalr ? {ex_alu_out[31:1], 1'b0} : ex_alu_out;
     assign ex_pc_sel    = (ex_valid && (ex_is_jal || ex_is_jalr || (ex_is_branch && ex_branch_taken)))
                           ? `PC_ALU : `PC_PLUS_4;
+    assign ex_is_ctrl   = ex_valid && (ex_is_branch || ex_is_jal || ex_is_jalr);
 
     //==========================================================================
     // EX/MEM Pipeline Register
@@ -499,6 +520,26 @@ module cpu # (
     assign rf_we    = wb_valid && wb_rf_we;
 
     //==========================================================================
+    // Hazard Detection Unit (Step 2: Pure-Stall on EX / MEM / WB)
+    //==========================================================================
+    wire ex_writes_rd  = ex_valid  && ex_rf_we  && (ex_rd  != 5'd0);
+    wire mem_writes_rd = mem_valid && mem_rf_we && (mem_rd != 5'd0);
+    wire wb_writes_rd  = wb_valid  && wb_rf_we  && (wb_rd  != 5'd0);
+
+    wire rs1_hazard = id_valid && id_use_rs1 && (id_rs1 != 5'd0) && (
+        (ex_writes_rd  && (ex_rd  == id_rs1)) ||
+        (mem_writes_rd && (mem_rd == id_rs1)) ||
+        (wb_writes_rd  && (wb_rd  == id_rs1))
+    );
+    wire rs2_hazard = id_valid && id_use_rs2 && (id_rs2 != 5'd0) && (
+        (ex_writes_rd  && (ex_rd  == id_rs2)) ||
+        (mem_writes_rd && (mem_rd == id_rs2)) ||
+        (wb_writes_rd  && (wb_rd  == id_rs2))
+    );
+
+    assign data_stall = rs1_hazard || rs2_hazard;
+
+    //==========================================================================
     // Performance Counters (for CPI & hazard statistics)
     //==========================================================================
     wire [31:0] perf_cycles;
@@ -506,8 +547,8 @@ module cpu # (
     wire [31:0] perf_data_stalls;
     wire [31:0] perf_ctrl_stalls;
 
-    wire data_stall_evt = 1'b0;
-    wire ctrl_stall_evt = 1'b0;
+    wire data_stall_evt = data_stall;
+    wire ctrl_stall_evt = (!data_stall && id_is_ctrl) || ex_is_ctrl;
 
     REGISTER_R #(.N(32), .INIT(32'd0)) perf_cycles_reg      (.q(perf_cycles),      .d(perf_cycles + 32'd1),      .rst(rst), .clk(clk));
     REGISTER_R #(.N(32), .INIT(32'd0)) perf_instret_reg     (.q(perf_instret),     .d(perf_instret + {31'b0, wb_valid}), .rst(rst), .clk(clk));
