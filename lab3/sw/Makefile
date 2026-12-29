@@ -1,4 +1,4 @@
-SUBDIRS := hello_world coverage_test
+SUBDIRS := hello_world coverage_test full_test
 
 all: $(SUBDIRS)
 
